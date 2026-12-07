@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rooftop Cup — Monsoon 5v5 Street Soccer</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #0b0e1d; height: 100%; overflow: hidden; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #stage { position: relative; width: 1280px; height: 480px; flex: none; }
+  #game { display: block; width: 1280px; height: 480px; background: #2f9e44; }
+  .hud {
+    position: absolute; left: 0; right: 0;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 18px; color: #ffffff; z-index: 5;
+    background: rgba(8, 12, 28, 0.88);
+  }
+  #hud-top { top: 0; height: 72px; border-bottom: 3px solid #facc15; }
+  #hud-bottom { bottom: 0; height: 40px; background: rgba(8, 12, 28, 0.92); border-top: 2px solid rgba(255,255,255,0.25); }
+  #title { font-size: 21px; font-weight: 800; letter-spacing: 1px; color: #fde047; white-space: nowrap; }
+  #scoreboard { text-align: center; line-height: 1.05; }
+  #score { font-size: 38px; font-weight: 800; letter-spacing: 0.5px; white-space: nowrap; }
+  #clock-line { font-size: 24px; font-weight: 700; color: #e5e7eb; }
+  #clock { color: #ffffff; font-size: 26px; font-weight: 800; }
+  #half { color: #fde047; margin-left: 8px; }
+  #mode { font-size: 15px; font-weight: 700; color: #93c5fd; }
+  .meters { display: flex; flex-direction: column; gap: 4px; width: 250px; }
+  .meter-row { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; }
+  .meter-label { width: 92px; text-align: right; color: #e5e7eb; }
+  .meter { flex: 1; height: 11px; background: rgba(255,255,255,0.22); border: 1px solid rgba(255,255,255,0.45); }
+  .meter > div { height: 100%; }
+  #roar-fill { background: #facc15; width: 35%; }
+  #stamina-fill { background: #4ade80; width: 100%; }
+  #rain { font-size: 16px; font-weight: 800; color: #93c5fd; white-space: nowrap; }
+  #ticker { font-size: 17px; font-weight: 600; color: #fef9c3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 760px; }
+  #help { font-size: 14px; color: #d1d5db; white-space: nowrap; }
+  #buttons { position: absolute; right: 10px; top: 74px; z-index: 6; display: flex; gap: 8px; }
+  #buttons button {
+    font: 700 15px system-ui, sans-serif; color: #0b0e1d;
+    background: #fde047; border: 0; border-radius: 6px; padding: 8px 14px; cursor: pointer;
+  }
+  #buttons button.secondary { background: #e5e7eb; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" width="1280" height="480"></canvas>
+  <div class="hud" id="hud-top">
+    <div id="title">ROOFTOP CUP</div>
+    <div id="scoreboard">
+      <div id="score">RAVENS 0 – 0 SHARKS</div>
+      <div id="clock-line"><span id="clock">00:00</span><span id="half">1ST HALF</span><span id="mode"> · YOU ARE RAVENS</span></div>
+    </div>
+    <div class="meters">
+      <div class="meter-row"><span class="meter-label" id="roar-pct">ROAR 35%</span><div class="meter"><div id="roar-fill"></div></div></div>
+      <div class="meter-row"><span class="meter-label" id="stamina-pct">STAMINA 100%</span><div class="meter"><div id="stamina-fill"></div></div><span id="rain">RAIN 35%</span></div>
+    </div>
+  </div>
+  <div id="buttons">
+    <button id="btn-play" type="button">PLAY</button>
+    <button id="btn-attract" class="secondary" type="button">ATTRACT</button>
+    <button id="btn-mute" class="secondary" type="button">MUTE</button>
+  </div>
+  <div class="hud" id="hud-bottom">
+    <div id="ticker">Welcome to the Rooftop Cup — 5v5 street soccer in the monsoon rain.</div>
+    <div id="help">WASD move · Space pass · hold mouse / J charge shot · Shift sprint · P pause</div>
+  </div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
