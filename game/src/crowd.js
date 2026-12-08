@@ -1,18 +1,38 @@
-// crowd.js — the rooftop crowd: dots in the stands that jump on goals, a roar meter
-// that fills with every shot on target and every save, and a ROAR banner when the
-// ball crosses the line. A full meter charges your super shot.
+// crowd.js — the rooftop crowd: little fans in the stands that jump with arms
+// up on goals, a roar meter that fills with every shot on target and every
+// save, and a ROAR banner when the ball crosses the line. A full meter charges
+// your super shot.
+//
+// Placement matters: the DOM HUD covers the top 72px and bottom 40px of the
+// frame, so the old strips (y 62-76 / 446-468) sat underneath it and were
+// invisible. The stands now live where the canvas actually shows: packed
+// rows behind each goal, plus one row of heads peeking over the far touchline
+// just below the HUD.
 import { PITCH } from './config.js';
 
 export function makeCrowd() {
   const dots = [];
-  // Two stands: a strip above the pitch frame and one below it.
-  for (let i = 0; i < 260; i++) {
-    dots.push({
-      x: 60 + Math.random() * 1160,
-      y: Math.random() < 0.5 ? 62 + Math.random() * 14 : 446 + Math.random() * 22,
-      c: ['#f87171', '#fbbf24', '#34d399', '#60a5fa', '#f472b6', '#e5e7eb'][i % 6],
-      jump: 0, phase: Math.random() * Math.PI * 2,
-    });
+  const cols = ['#f87171', '#fbbf24', '#34d399', '#60a5fa', '#f472b6', '#e5e7eb'];
+  let i = 0;
+  const push = (x, y, zone) => dots.push({
+    x, y, c: cols[i++ % cols.length],
+    jump: 0, phase: Math.random() * Math.PI * 2, zone,
+  });
+  // Left stand: 3 columns behind the left goal (net ends at x = 54; the
+  // floodlight pole stands at x = 44, so columns stop at 40).
+  for (let r = 0; r < 22; r++) {
+    const y = 100 + r * 15 + (Math.random() * 4 - 2);
+    for (const x of [10, 25, 40]) push(x + (Math.random() * 4 - 2), y, 'side');
+  }
+  // Right stand: 3 columns behind the right goal (net starts at x = 1226;
+  // floodlight pole at x = 1236, so columns start at 1242).
+  for (let r = 0; r < 22; r++) {
+    const y = 100 + r * 15 + (Math.random() * 4 - 2);
+    for (const x of [1242, 1256, 1270]) push(x + (Math.random() * 4 - 2), y, 'side');
+  }
+  // Far-touchline heads: one row just below the HUD, above the pitch.
+  for (let k = 0; k < 46; k++) {
+    push(90 + k * 24 + (Math.random() * 6 - 3), 78, 'top');
   }
   return { dots, roar: 35, banner: 0, bannerText: '', excitement: 0 };
 }
@@ -35,9 +55,36 @@ export function stepCrowd(crowd) {
 
 export function drawCrowd(ctx, crowd, t) {
   for (const d of crowd.dots) {
-    const bounce = d.jump > 0.5 ? -Math.abs(Math.sin(t / 90 + d.phase)) * d.jump * 0.5 : 0;
+    const excited = d.jump > 0.5;
+    if (d.zone === 'top') {
+      // Head + shoulders peeking over the far touchline, below the HUD.
+      // No vertical bounce here: rising would slide under the HUD.
+      ctx.fillStyle = d.c;
+      ctx.beginPath(); ctx.arc(d.x, d.y - 2, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillRect(d.x - 4.5, d.y + 1, 9, 5);
+      if (excited) {
+        // Arms thrown up (short, so they stay below the HUD).
+        ctx.strokeStyle = d.c; ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(d.x - 4, d.y + 2); ctx.lineTo(d.x - 7, d.y - 5);
+        ctx.moveTo(d.x + 4, d.y + 2); ctx.lineTo(d.x + 7, d.y - 5);
+        ctx.stroke();
+      }
+      continue;
+    }
+    // Side stands: a little fan — head + body — jumping with arms up on goals.
+    const bounce = excited ? -Math.abs(Math.sin(t / 90 + d.phase)) * d.jump * 0.5 : 0;
+    const y = d.y + bounce;
     ctx.fillStyle = d.c;
-    ctx.beginPath(); ctx.arc(d.x, d.y + bounce, 2.6, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(d.x, y - 6, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.fillRect(d.x - 3.5, y - 3, 7, 9);
+    if (excited) {
+      ctx.strokeStyle = d.c; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(d.x - 3, y - 2); ctx.lineTo(d.x - 7, y - 10);
+      ctx.moveTo(d.x + 3, y - 2); ctx.lineTo(d.x + 7, y - 10);
+      ctx.stroke();
+    }
   }
 }
 

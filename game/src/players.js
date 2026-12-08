@@ -1,7 +1,13 @@
 // players.js — player movement, kits, dribbling and auto-switching.
 // You control the Raven nearest the ball; the rest run on the same AI as the Sharks.
-import { PLAYER_R, BALL_R, PHYS, PITCH, GOAL } from './config.js';
+import { PHYS, PITCH, GOAL } from './config.js';
+import { BALL_DRAW_R } from './ball.js';
 import { paceFactor, stepStamina, drawStaminaBar } from './stamina.js';
+
+// Drawn size: a real kit figure ~2x the old numbered dot (PLAYER_R 11 -> 22).
+// Contact distances use the drawn sizes so the ball sits at a player's boots,
+// not inside their torso.
+export const PLAYER_DRAW_R = 22;
 
 let nextId = 1;
 
@@ -14,17 +20,19 @@ export function makePlayer(team, role, x, y) {
 }
 
 export function makeTeam(teamKey, attackDir) {
-  // GK + 4 outfielders, lined up on their own half. attackDir: +1 attacks right.
+  // GK + 4 outfielders, spread across the FULL pitch width so no third of the
+  // frame reads empty: full-backs deep and wide, a winger high, a striker
+  // furthest up. attackDir: +1 attacks right.
   const gx = attackDir === 1 ? PITCH.x + 26 : PITCH.x + PITCH.w - 26;
   const cy = PITCH.y + PITCH.h / 2;
   const players = [makePlayer(teamKey, 'GK', gx, cy)];
   const spots = [
-    [0.30, 0.20], [0.30, 0.80], [0.55, 0.28], [0.55, 0.72],
+    [0.20, 0.16], [0.20, 0.84], [0.52, 0.24], [0.88, 0.50],
   ];
   for (const [fx, fy] of spots) {
     const x = attackDir === 1
-      ? PITCH.x + PITCH.w * fx * 0.85 + 30
-      : PITCH.x + PITCH.w - PITCH.w * fx * 0.85 - 30;
+      ? PITCH.x + PITCH.w * fx
+      : PITCH.x + PITCH.w - PITCH.w * fx;
     players.push(makePlayer(teamKey, 'OUT', x, PITCH.y + PITCH.h * fy));
   }
   return players;
@@ -61,11 +69,12 @@ export function stepPlayer(p, sprinting) {
 }
 
 // Ball contact: a player running into the ball nudges it ahead (dribbling).
-// Returns true when this player now controls the ball.
+// Returns true when this player now controls the ball. Contact distance uses
+// the DRAWN sizes (player 22 + ball 18) so the ball is met at the boots.
 export function dribbleContact(p, ball) {
   const dx = ball.x - p.x, dy = ball.y - p.y;
   const d = Math.hypot(dx, dy);
-  if (d > PLAYER_R + BALL_R + 2 || ball.z > 14) return false;
+  if (d > PLAYER_DRAW_R + BALL_DRAW_R + 2 || ball.z > 14) return false;
   if (d < 1) return true;
   const push = PHYS.dribblePush * (0.5 + Math.hypot(p.vx, p.vy) / 4);
   ball.vx += (dx / d) * push * 0.4;
@@ -87,45 +96,52 @@ export function nearestPlayer(players, ball) {
 }
 
 export function drawPlayer(ctx, p, team, controlled, showBar) {
-  // Shadow.
+  const R = PLAYER_DRAW_R;
+  // GK wears a different kit colour and the number 1 (dark on a light kit).
+  const shirt = p.role === 'GK' ? team.gkKit : team.kit;
+  const num = p.role === 'GK' ? '1' : String(p.id % 10 === 0 ? 10 : p.id % 10);
+  const numColor = p.role === 'GK' ? '#111827' : '#ffffff';
+  // Ground shadow, under the torso whatever way the player faces.
   ctx.fillStyle = 'rgba(0,0,0,0.3)';
-  ctx.beginPath(); ctx.ellipse(p.x, p.y + 9, 10, 3.5, 0, 0, Math.PI * 2); ctx.fill();
-  // Body: kit circle with trim ring, shorts wedge, number.
-  ctx.fillStyle = team.kit;
-  ctx.beginPath(); ctx.arc(p.x, p.y, PLAYER_R, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = team.trim; ctx.lineWidth = 2; ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(p.x, p.y + 8, 15, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+  // Kit figure, rotated so the head points along the facing direction:
+  // boots, shorts, shirt torso with trim, sleeves, head.
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.rotate(Math.atan2(p.faceY, p.faceX) + Math.PI / 2);
+  ctx.fillStyle = '#111827';
+  ctx.beginPath(); ctx.ellipse(-7, R - 1, 5, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(7, R - 1, 5, 3.5, 0, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = team.shorts;
-  ctx.beginPath(); ctx.arc(p.x, p.y + 5, 7, 0.15 * Math.PI, 0.85 * Math.PI); ctx.fill();
-  // Head.
-  ctx.fillStyle = '#f2c89b';
-  ctx.beginPath(); ctx.arc(p.x, p.y - 3, 4.6, 0, Math.PI * 2); ctx.fill();
-  // Direction tick: where the player faces.
+  ctx.fillRect(-11, 8, 22, 11);
+  ctx.fillStyle = shirt;
+  ctx.fillRect(-13, -9, 26, 19);
   ctx.strokeStyle = team.trim; ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + p.faceX * 13, p.y + p.faceY * 13);
-  ctx.stroke();
-  // Shirt number, big enough to read at full size.
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 11px sans-serif';
+  ctx.strokeRect(-13, -9, 26, 19);
+  ctx.fillStyle = shirt;
+  ctx.beginPath(); ctx.arc(-14, -2, 5, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(14, -2, 5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#f2c89b';
+  ctx.beginPath(); ctx.arc(0, -15, 7, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  // Shirt number, unrotated so it reads at any facing.
+  ctx.fillStyle = numColor;
+  ctx.font = 'bold 13px sans-serif';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(String(p.id % 10 === 0 ? 10 : p.id % 10), p.x, p.y + 1);
-  // GK wears a different kit colour.
-  if (p.role === 'GK') {
-    ctx.fillStyle = team.gkKit;
-    ctx.beginPath(); ctx.arc(p.x, p.y, PLAYER_R - 3, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#111827';
-    ctx.fillText('1', p.x, p.y + 1);
-  }
+  ctx.fillText(num, p.x, p.y + 1);
   // Controlled-player ring so you always know who you are.
   if (controlled) {
     ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.arc(p.x, p.y, PLAYER_R + 5, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(p.x, p.y, R + 5, 0, Math.PI * 2); ctx.stroke();
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.moveTo(p.x, p.y - PLAYER_R - 13);
-    ctx.lineTo(p.x - 5, p.y - PLAYER_R - 21);
-    ctx.lineTo(p.x + 5, p.y - PLAYER_R - 21);
+    ctx.moveTo(p.x, p.y - R - 13);
+    ctx.lineTo(p.x - 5, p.y - R - 21);
+    ctx.lineTo(p.x + 5, p.y - R - 21);
     ctx.closePath(); ctx.fill();
   }
-  if (showBar) drawStaminaBar(ctx, p);
+  // Stamina bar sits below the boots now that the figure is taller.
+  if (showBar) {
+    ctx.save(); ctx.translate(0, 13); drawStaminaBar(ctx, p); ctx.restore();
+  }
 }
